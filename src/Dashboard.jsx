@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Rubik+Mono+One&display=swap');
-body { margin:0; background:#2b4a3f; }
+body { margin:0; background:#14214f; }
 #root { width:100% !important; max-width:none !important; margin:0 !important; border:0 !important; text-align:left; }
 .db * { box-sizing:border-box; }
 .db { min-height:100vh; padding:24px 12px; font-family:Kalam,cursive; color:#173a8c; }
