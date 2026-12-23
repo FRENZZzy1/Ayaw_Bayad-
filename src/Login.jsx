@@ -42,7 +42,17 @@ body { margin:0; background:#14214f; }
   background:#173a8c; border:2px solid #173a8c; border-radius:255px 12px 225px 12px/12px 225px 12px 255px; transition:transform .25s; }
 .ab button:hover:not(:disabled) { background:#c92a3e; border-color:#c92a3e; }
 .ab :focus-visible { outline:3px solid #c92a3e; outline-offset:2px; }
+.ab button.link { width:100%; margin:6px 0 0; min-height:46px; padding:8px 14px; color:#173a8c; background:#ffe866; border:2px solid #173a8c;
+  box-shadow:3px 3px 0 #173a8c; font-size:1.05rem; text-decoration:none; transform:rotate(-.6deg); }
+.ab button.link:hover { background:#fff1a8; color:#173a8c; border-color:#173a8c; transform:rotate(-.6deg) translate(-1px,-1px); box-shadow:4px 4px 0 #173a8c; }
+.overlay { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:20px; background:#000a; animation:appear .2s both; }
+.popup { width:100%; max-width:360px; padding:28px 22px 24px; text-align:center; color:#2b2400; background:#ffe866;
+  box-shadow:6px 10px 24px #0008; transform:rotate(-1.5deg); animation:pop .45s cubic-bezier(.2,1.5,.4,1) both; }
+.popup .mail { font-size:3.2rem; animation:bob 2.5s ease-in-out infinite; }
+.popup h2 { margin:4px 0 8px; font:1.4rem 'Rubik Mono One',Impact,sans-serif; color:#c92a3e; }
+.popup p { margin:6px 0; overflow-wrap:anywhere; }
 .ab .msg { min-height:3em; margin:14px 0 0; font-weight:700; }
+@keyframes pop { from { opacity:0; transform:scale(.6) rotate(-8deg); } }
 @keyframes fade { to { opacity:0; } }
 @keyframes open { to { transform:rotateY(-172deg); } }
 @keyframes appear { from { opacity:0; } }
@@ -80,20 +90,53 @@ export default function Login() {
   const [shift, setShift] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [mode, setMode] = useState('login') // 'login' | 'register'
+  const [name, setName] = useState('')
+  const [notice, setNotice] = useState('')
+  const [sent, setSent] = useState('') // email we just sent a confirmation to
 
-  const ready = email && password
+  const registering = mode === 'register'
+  const ready = email && password && (!registering || name)
+
+  function closePopup() {
+    setSent('')
+    setMode('login')
+    setPassword('')
+    setName('')
+  }
+
+  function switchMode() {
+    setMode(registering ? 'login' : 'register')
+    setError('')
+    setNotice('')
+    setShift(0)
+  }
 
   // The button dodges the mouse while the form is incomplete
   function dodge(e) {
     if (!ready && e.pointerType === 'mouse') setShift(s => (s > 0 ? -90 : 90))
   }
 
-  async function login(e) {
+  async function submit(e) {
     e.preventDefault()
     setLoading(true)
     setError('')
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setError(error.message)
+    setNotice('')
+    if (registering) {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { name: name.trim() }, emailRedirectTo: window.location.origin },
+      })
+      if (error) setError(error.status === 429
+        ? 'Naubos ang limit ng email ng Supabase. Maghintay ng mga isang oras, tapos subukan ulit.'
+        : error.message)
+      else if (data.user?.identities?.length === 0) setError('Registered na ang email na ito. Mag-login ka na lang.')
+      else if (!data.session) setSent(email)
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) setError(error.message)
+    }
     setLoading(false)
   }
 
@@ -101,8 +144,8 @@ export default function Login() {
   // same photo, different head tilt: curious while typing email, suspicious on error
   const tilt = error ? 'rotate(10deg) scale(1.1)' : focus === 'email' ? 'rotate(-9deg) translateX(-5px) scale(1.1)' : 'none'
   const message = error
-    ? `Hindi ka makapasok: ${error}`
-    : ready ? 'Sige na nga, pasok na.' : 'Kumpletuhin mo muna. Bawal tumakas!'
+    ? `${registering ? 'Hindi ka nakapag-register' : 'Hindi ka makapasok'}: ${error}`
+    : notice || (ready ? (registering ? 'Sige, isulat na kita sa listahan.' : 'Sige na nga, pasok na.') : 'Kumpletuhin mo muna. Bawal tumakas!')
 
   return (
     <main className={error ? 'ab bad' : 'ab'}>
@@ -128,7 +171,7 @@ export default function Login() {
           </div>
           <div className="inside" />
         </div>
-        <form className="page" onSubmit={login}>
+        <form className="page" onSubmit={submit}>
           <div className="face" aria-hidden="true">
             {[['look', dogLook], ['hide', dogHide]].map(([key, src]) => (
               <img key={key} src={src} alt="" style={{ opacity: mood === key ? 1 : 0, transform: key === 'look' ? tilt : 'none' }} />
@@ -136,6 +179,15 @@ export default function Login() {
           </div>
             <h1>Ayaw Bayad</h1>
             <p className="sub">Listahan ng utang ng barkada</p>
+
+            {registering && (
+              <label>
+                Pangalan
+                <input required maxLength={30} value={name}
+                  onChange={e => { setName(e.target.value); setShift(0) }}
+                  onFocus={() => setFocus('name')} onBlur={() => setFocus('')} />
+              </label>
+            )}
 
             <label>
               Email
@@ -146,19 +198,33 @@ export default function Login() {
 
             <label>
               Password
-              <input type="password" required value={password}
+              <input type="password" required minLength={6} value={password}
                 onChange={e => { setPassword(e.target.value); setShift(0) }}
                 onFocus={() => setFocus('password')} onBlur={() => setFocus('')} />
             </label>
 
             <button disabled={loading} onPointerEnter={dodge}
               style={{ transform: `translateX(${ready ? 0 : shift}px)` }}>
-              {loading ? 'Sinisingil...' : 'Pasok'}
+              {loading ? 'Sinisingil...' : registering ? 'Magrehistro' : 'Pasok'}
             </button>
 
             <p className="msg" role="status">{message}</p>
+            <button type="button" className="link" onClick={switchMode}>
+              {registering ? 'May account na? Mag-login' : 'Wala pang account? Magrehistro'}
+            </button>
         </form>
       </div>
+      {sent && (
+        <div className="overlay" onClick={closePopup} onKeyDown={e => e.key === 'Escape' && closePopup()}>
+          <div className="popup" role="dialog" aria-modal="true" aria-labelledby="sent-title" onClick={e => e.stopPropagation()}>
+            <div className="mail" aria-hidden="true">✉️</div>
+            <h2 id="sent-title">Check your email!</h2>
+            <p>Nagpadala kami ng confirmation link sa <b>{sent}</b>. Pindutin ang link bago ka mag-login.</p>
+            <p><small>Wala? Tingnan ang Spam folder.</small></p>
+            <button autoFocus onClick={closePopup}>Okay, sige</button>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
