@@ -4,7 +4,6 @@ import bill from './assets/bill.webp'
 import coin from './assets/coin.webp'
 import dog from './assets/dog.webp'
 import dogHide from './assets/dog-hide.webp'
-import dogSide from './assets/dog-side.webp'
 import dogLook from './assets/dog-look.webp'
 
 const css = `
@@ -32,7 +31,7 @@ body { margin:0; background:#14214f; }
 .tag h2 { margin:0; font:1.9rem 'Rubik Mono One',Impact,sans-serif; color:#c92a3e; }
 .tag p { margin:6px 0 0; font-size:1.2rem; }
 .face { position:absolute; top:12px; right:14px; width:84px; height:84px; overflow:hidden; background:#fdfcf5; border:3px solid #173a8c; border-radius:50%; animation:bob 3s ease-in-out infinite; }
-.face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:opacity .15s; }
+.face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:opacity .15s, transform .25s; }
 .ab h1 { margin:0; padding-right:80px; font:1.6rem 'Rubik Mono One',Impact,sans-serif; color:#c92a3e; text-align:left; }
 .ab .sub { margin:4px 0 8px; text-align:left; }
 .ab label { display:block; text-align:left; font-weight:700; margin-top:14px; }
@@ -98,7 +97,9 @@ export default function Login() {
     setLoading(false)
   }
 
-  const mood = error || focus === 'email' ? 'side' : focus === 'password' ? 'hide' : 'look'
+  const mood = focus === 'password' ? 'hide' : 'look'
+  // same photo, different head tilt: curious while typing email, suspicious on error
+  const tilt = error ? 'rotate(10deg) scale(1.1)' : focus === 'email' ? 'rotate(-9deg) translateX(-5px) scale(1.1)' : 'none'
   const message = error
     ? `Hindi ka makapasok: ${error}`
     : ready ? 'Sige na nga, pasok na.' : 'Kumpletuhin mo muna. Bawal tumakas!'
@@ -129,8 +130,8 @@ export default function Login() {
         </div>
         <form className="page" onSubmit={login}>
           <div className="face" aria-hidden="true">
-            {[['look', dogLook], ['side', dogSide], ['hide', dogHide]].map(([key, src]) => (
-              <img key={key} src={src} alt="" style={{ opacity: mood === key ? 1 : 0 }} />
+            {[['look', dogLook], ['hide', dogHide]].map(([key, src]) => (
+              <img key={key} src={src} alt="" style={{ opacity: mood === key ? 1 : 0, transform: key === 'look' ? tilt : 'none' }} />
             ))}
           </div>
             <h1>Ayaw Bayad</h1>
