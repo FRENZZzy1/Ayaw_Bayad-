@@ -82,7 +82,7 @@ export default function Dashboard({ user, group, onSwitch }) {
         <div className="gbar">
           <b>{group.name}</b>
           <button onClick={() => navigator.clipboard?.writeText(group.invite_code)}>Code: {group.invite_code} (kopyahin)</button>
-          <button onClick={onSwitch}>Palitan ang barkada</button>
+          <button onClick={onSwitch}>Lumipat ng barkada</button>
         </div>
 
         <div className="cols">
