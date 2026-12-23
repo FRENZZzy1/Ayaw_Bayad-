@@ -167,7 +167,7 @@ export default function Login() {
       <div className="book">
         <div className="lid" aria-hidden="true">
           <div className="outside">
-            <div className="tag"><h2>Ayaw Bayad</h2><p>Listahan ng utang ng barkada</p></div>
+            <div className="tag"><h2>Ayaw Bayad?</h2><p>Listahan ng utang ng barkada</p></div>
           </div>
           <div className="inside" />
         </div>
@@ -177,7 +177,7 @@ export default function Login() {
               <img key={key} src={src} alt="" style={{ opacity: mood === key ? 1 : 0, transform: key === 'look' ? tilt : 'none' }} />
             ))}
           </div>
-            <h1>Ayaw Bayad</h1>
+            <h1>Ayaw Bayad?</h1>
             <p className="sub">Listahan ng utang ng barkada</p>
 
             {registering && (

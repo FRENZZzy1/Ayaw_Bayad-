@@ -75,7 +75,7 @@ export default function Dashboard({ user, group, onSwitch }) {
       <style>{css}</style>
       <div className="pad">
         <header>
-          <h1>Ayaw Bayad</h1>
+          <h1>Ayaw Bayad?</h1>
           <button onClick={() => supabase.auth.signOut()}>Log out</button>
         </header>
         <p>Listahan ni {nameOf(user.id)}</p>
