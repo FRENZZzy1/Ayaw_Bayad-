@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import Login from './Login'
 import Groups from './Groups'
 import Dashboard from './Dashboard'
+import Loader from './Loader'
 
 export default function App() {
   const [session, setSession] = useState(null)
@@ -48,7 +49,7 @@ export default function App() {
   }
 
   if (!session) return <Login />
-  if (groups === null) return <p style={{ color: '#fff', padding: 20 }}>Sandali lang...</p>
+  if (groups === null) return <Loader text="Hinahanap ang mga barkada mo" />
   if (!active) return <Groups user={session.user} groups={groups} onPick={pick} onEnter={enter} />
   return <Dashboard key={active.id} user={session.user} group={active} onSwitch={() => setActive(null)} />
 }

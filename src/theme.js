@@ -60,4 +60,34 @@ body { margin:0; background:#14214f; }
   .sum b { font-size:2.1rem; }
   .gbar button { flex:1 1 100%; }
 }
+/* reveal after loading */
+@keyframes reveal { from { opacity:0; transform:translateY(18px); } }
+.pad > *, .cols > section > * { animation:reveal .55s cubic-bezier(.2,.9,.3,1) both; }
+.pad > :nth-child(2), .cols > section > :nth-child(1) { animation-delay:.08s; }
+.pad > :nth-child(3), .cols > section > :nth-child(2) { animation-delay:.16s; }
+.pad > :nth-child(4), .cols > section > :nth-child(3) { animation-delay:.24s; }
+.pad > :nth-child(5), .cols > section > :nth-child(4) { animation-delay:.32s; }
+.pad > :nth-child(n+6), .cols > section > :nth-child(n+5) { animation-delay:.4s; }
+/* "bayad na?" confirmation popup */
+.confirm-overlay { position:fixed; inset:0; z-index:30; display:grid; place-items:center; padding:20px; background:#000b; animation:cf-fade .2s both; }
+.confirm-wrap { position:relative; width:100%; max-width:360px; margin-top:90px; animation:cf-pop .5s cubic-bezier(.2,1.5,.4,1) both; }
+.confirm-dog { position:absolute; z-index:1; left:50%; bottom:calc(100% - 40px); width:180px; height:auto; transform-origin:50% 100%;
+  filter:drop-shadow(0 6px 6px #0006); animation:cf-sway 3.2s ease-in-out infinite; }
+.confirm-card { position:relative; z-index:2; padding:30px 22px 22px; text-align:center; color:#2b2400; background:#ffe866;
+  box-shadow:6px 10px 24px #0008; transform:rotate(-1deg); }
+.confirm-card h2 { margin:0 0 8px; font:1.4rem 'Rubik Mono One',Impact,sans-serif; color:#c92a3e; }
+.confirm-card p { margin:6px 0; overflow-wrap:anywhere; font-size:1.1rem; }
+.confirm-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+.confirm-actions button { flex:1 1 120px; margin:0; }
+.db .confirm-actions button.yes { background:#173a8c; color:#fff; }
+.db .confirm-actions button.yes:hover:not(:disabled) { background:#c92a3e; border-color:#c92a3e; color:#fff; }
+.confirm-card > :not(.confirm-stamp) { transition:opacity .25s; }
+.confirm-card.done > :not(.confirm-stamp) { opacity:.2; }
+.confirm-stamp { position:absolute; z-index:3; left:50%; top:55%; padding:0 16px; border:6px double #c92a3e; color:#c92a3e;
+  font:2.6rem 'Rubik Mono One',Impact,sans-serif; background:#ffe866e6; transform:translate(-50%,-50%) rotate(-14deg); animation:cf-stamp .35s cubic-bezier(.2,1.6,.4,1) both; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+@keyframes cf-fade { from { opacity:0; } }
+@keyframes cf-pop { from { opacity:0; transform:translateY(40px) scale(.85); } }
+@keyframes cf-sway { 0%,100% { transform:translateX(-50%) rotate(-5deg); } 50% { transform:translateX(-50%) rotate(5deg); } }
+@keyframes cf-stamp { from { opacity:0; transform:translate(-50%,-50%) rotate(-14deg) scale(2.8); } }
 `
