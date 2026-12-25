@@ -1,4 +1,4 @@
-# Ayaw Bayad? 🐶
+# Ayaw Bayad? 
  
 **Status: 🚧 Ongoing / In Development**
 
