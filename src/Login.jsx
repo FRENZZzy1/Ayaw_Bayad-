@@ -5,7 +5,7 @@ import coin from './assets/coin.webp'
 import dog from './assets/dog.webp'
 import dogHide from './assets/dog-hide.webp'
 import dogLook from './assets/dog-look.webp'
-import mark from './assets/logo-mark.webp'
+import mark from './assets/logo-sticker.webp'
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Rubik+Mono+One&display=swap');
@@ -23,16 +23,15 @@ body { margin:0; background:#14214f; }
 
 /* logo beside the login panel */
 .stage { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; gap:56px; width:100%; max-width:1000px; }
-.hero { flex:1 1 360px; min-width:0; max-width:440px; height:auto; animation:float 6s ease-in-out infinite;
-  filter:drop-shadow(5px 0 0 #fdfcf5) drop-shadow(-5px 0 0 #fdfcf5) drop-shadow(0 5px 0 #fdfcf5) drop-shadow(0 -5px 0 #fdfcf5) drop-shadow(0 18px 22px #000a); }
-@media (max-width:860px) { .stage { flex-direction:column; gap:14px; } .hero { flex:0 0 auto; width:min(58vw,230px); } }
+.hero { flex:1 1 360px; min-width:0; max-width:480px; height:auto; animation:float 6s ease-in-out infinite; will-change:transform; }
+@media (max-width:860px) { .stage { flex-direction:column; gap:14px; } .hero { flex:0 0 auto; width:min(66vw,270px); } }
 
 /* the login / register panel */
 .book { position:relative; flex:0 1 440px; width:100%; max-width:440px; animation:drop .7s cubic-bezier(.2,1.3,.4,1) both; }
 .ab.bad .book { animation:shake .4s; }
 .page { position:relative; --margin:#e2586b; padding:46px 24px 26px 58px; min-height:480px; border-radius:4px 14px 14px 4px; box-shadow:0 20px 50px #000a;
-  background-color:#fdfcf5; background-image:repeating-linear-gradient(transparent 0 31px,#2864c847 31px 32px); transition:background-color .5s; }
-.page::before { content:''; position:absolute; left:42px; top:0; bottom:0; width:2px; background:var(--margin); transition:background-color .5s; }
+  background-color:#fdfcf5; background-image:repeating-linear-gradient(transparent 0 31px,#2864c847 31px 32px); transition:background-color .3s; }
+.page::before { content:''; position:absolute; left:42px; top:0; bottom:0; width:2px; background:var(--margin); transition:background-color .3s; }
 .page.register { --margin:#173a8c; background-color:#fff3bd; }
 .face { position:absolute; top:12px; right:14px; width:84px; height:84px; overflow:hidden; background:#fdfcf5; border:3px solid #173a8c; border-radius:50%; animation:bob 3s ease-in-out infinite; }
 .face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:opacity .15s, transform .25s; }
@@ -40,7 +39,7 @@ body { margin:0; background:#14214f; }
 /* tabs with a sliding pill */
 .tabs { position:relative; display:flex; gap:6px; margin:0 0 14px; padding-right:100px; }
 .tabs::before { content:''; position:absolute; left:0; top:0; bottom:0; width:calc((100% - 106px) / 2); border-radius:10px; background:#173a8c;
-  transition:transform .45s cubic-bezier(.3,1.4,.5,1), background-color .4s; }
+  transition:transform .35s cubic-bezier(.3,1.4,.5,1), background-color .3s; }
 .page.register .tabs::before { transform:translateX(calc(100% + 6px)); background:#c92a3e; }
 .ab .tabs button { position:relative; flex:1; margin:0; min-height:38px; padding:2px 8px; font-size:1rem; color:#173a8c; background:transparent;
   border:2px solid #173a8c; border-radius:10px; transition:color .3s, border-color .3s; }
@@ -52,7 +51,7 @@ body { margin:0; background:#14214f; }
 .ab .sub { margin:4px 0 8px; text-align:left; }
 .swap { animation:swap .4s both; }
 .ab label { display:block; text-align:left; font-weight:700; margin-top:14px; }
-.collapse { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .45s ease, opacity .35s; }
+.collapse { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .3s ease, opacity .25s; }
 .collapse.open { grid-template-rows:1fr; opacity:1; }
 .collapse > div { overflow:hidden; min-height:0; }
 .ab input { width:100%; min-height:44px; border:0; border-bottom:2px dashed #173a8c; background:transparent;
@@ -60,7 +59,7 @@ body { margin:0; background:#14214f; }
 .ab input:focus { outline:0; border-bottom:2px solid #c92a3e; background:#fff1a840; }
 .ab button { margin-top:22px; min-height:46px; padding:6px 28px; cursor:pointer; font:700 1.2rem Kalam,cursive; color:#fff;
   background:#173a8c; border:2px solid #173a8c; border-radius:255px 12px 225px 12px/12px 225px 12px 255px;
-  transition:transform .25s, background-color .4s, border-color .4s; }
+  transition:transform .25s, background-color .3s, border-color .3s; }
 .ab button:hover:not(:disabled) { background:#c92a3e; border-color:#c92a3e; }
 .page.register button.submit { background:#c92a3e; border-color:#c92a3e; }
 .page.register button.submit:hover:not(:disabled) { background:#173a8c; border-color:#173a8c; }
@@ -77,9 +76,16 @@ body { margin:0; background:#14214f; }
 .popup h2 { margin:4px 0 8px; font:1.4rem 'Rubik Mono One',Impact,sans-serif; color:#c92a3e; }
 .popup p { margin:6px 0; overflow-wrap:anywhere; }
 
-.doodle { position:absolute; bottom:-200px; height:auto; filter:drop-shadow(0 6px 8px #0006); pointer-events:none; user-select:none; z-index:1; animation:rise linear infinite; }
+.doodle { position:absolute; bottom:-200px; height:auto; will-change:transform; pointer-events:none; user-select:none; z-index:1; animation:rise linear infinite; }
 .paw { position:absolute; z-index:1; width:34px; fill:#fff; opacity:0; pointer-events:none; animation:pawfade 9s ease-in-out infinite; }
 
+@media (min-width:861px) and (hover:hover) { .doodle { filter:drop-shadow(0 6px 8px #0006); } }
+@media (max-width:860px), (pointer:coarse) {
+  .ab { animation:none; background-size:auto; }
+  .ab::after { animation:none; }
+  .doodle:nth-of-type(n+7), .paw:nth-of-type(n+5) { display:none; }
+}
+.ab.switching, .ab.switching::before, .ab.switching::after, .ab.switching .doodle, .ab.switching .paw, .ab.switching .hero { animation-play-state:paused !important; }
 @keyframes desk { 50% { background-position:100% 100%; } }
 @keyframes lamp { to { transform:translate(25%,18%) scale(1.25); } }
 @keyframes grid { to { transform:translate(120px,120px); } }
@@ -111,6 +117,7 @@ export default function Login() {
   const [name, setName] = useState('')
   const [notice, setNotice] = useState('')
   const [sent, setSent] = useState('') // email we just sent a confirmation to
+  const [switching, setSwitching] = useState(false) // true while login/register is swapping
 
   const registering = mode === 'register'
   const ready = email && password && (!registering || name)
@@ -124,6 +131,8 @@ export default function Login() {
 
   function changeMode(next) {
     if (next === mode) return
+    setSwitching(true)
+    setTimeout(() => setSwitching(false), 600)
     setMode(next)
     setError('')
     setNotice('')
@@ -166,7 +175,7 @@ export default function Login() {
     : notice || (ready ? (registering ? 'Sige, isulat na kita sa listahan.' : 'Sige na nga, pasok na.') : 'Kumpletuhin mo muna. Bawal tumakas!')
 
   return (
-    <main className={error ? 'ab bad' : 'ab'}>
+    <main className={`ab${error ? ' bad' : ''}${switching ? ' switching' : ''}`}>
       <style>{css}</style>
       {Array.from({ length: 10 }, (_, i) => (
         <svg key={`p${i}`} className="paw" viewBox="0 0 64 64" aria-hidden="true"

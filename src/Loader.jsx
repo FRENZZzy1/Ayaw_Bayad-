@@ -1,4 +1,4 @@
-import mark from './assets/logo-mark.webp'
+import mark from './assets/logo-sticker.webp'
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap');
@@ -7,8 +7,8 @@ body { margin:0; background:#14214f; }
 .ld { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:14px; padding:20px; text-align:center;
   font-family:Kalam,cursive; color:#fdfcf5; background:radial-gradient(circle at 30% 20%,#22367a,#14214f 60%); }
 .ld * { box-sizing:border-box; }
-.ld-logo { width:min(70vw,300px); height:auto; animation:ld-bounce 1.4s cubic-bezier(.4,0,.4,1) infinite; transform-origin:50% 100%;
-  filter:drop-shadow(5px 0 0 #fdfcf5) drop-shadow(-5px 0 0 #fdfcf5) drop-shadow(0 5px 0 #fdfcf5) drop-shadow(0 -5px 0 #fdfcf5); }
+.ld-logo { width:min(78vw,340px); height:auto; animation:ld-bounce 1.4s cubic-bezier(.4,0,.4,1) infinite; transform-origin:50% 100%;
+}
 .ld-shadow { width:min(40vw,170px); height:16px; margin-top:-4px; border-radius:50%; background:#0007; filter:blur(4px); animation:ld-shadow 1.4s cubic-bezier(.4,0,.4,1) infinite; }
 .ld-bar { position:relative; width:min(60vw,200px); height:8px; margin-top:10px; overflow:hidden; border-radius:4px; background:#ffffff26; }
 .ld-bar i { position:absolute; top:0; bottom:0; width:40%; border-radius:4px; background:#ffe866; animation:ld-slide 1.2s ease-in-out infinite; }
