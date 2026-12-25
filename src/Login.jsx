@@ -80,16 +80,10 @@ body { margin:0; background:#14214f; }
 .paw { position:absolute; z-index:1; width:34px; fill:#fff; opacity:0; pointer-events:none; animation:pawfade 9s ease-in-out infinite; }
 
 @media (min-width:861px) and (hover:hover) { .doodle { filter:drop-shadow(0 6px 8px #0006); } }
-@media (max-width:860px), (pointer:coarse) {
-  .ab { animation:none; background-size:auto; }
-  .ab::after { animation:none; }
-  .doodle:nth-of-type(n+7), .paw:nth-of-type(n+5) { display:none; }
-}
-.ab.switching, .ab.switching::before, .ab.switching::after, .ab.switching .doodle, .ab.switching .paw, .ab.switching .hero { animation-play-state:paused !important; }
-.ab.lite { animation:none; box-shadow:none; background:radial-gradient(circle at 30% 20%,#22367a,#14214f 60%); }
-.ab.lite::before, .ab.lite::after { display:none; }
-.ab.lite .hero, .ab.lite .face { animation:none; will-change:auto; }
-.ab.lite .page { box-shadow:6px 6px 0 #0008; transition:none; }
+.ab.switching, .ab.switching::before, .ab.switching::after, .ab.switching .doodle, .ab.switching .paw, .ab.switching .hero, .ab.switching .face { animation-play-state:paused !important; }
+.ab.lite { animation:none; }
+.ab.lite::before, .ab.lite::after { will-change:transform; }
+.ab.lite .page { transition:none; }
 .ab.lite .page::before { transition:none; }
 .ab.lite { align-content:start; padding-top:24px; }
 .ab.lite .collapse { transition:none; }
@@ -118,18 +112,19 @@ const DOODLES = [
 
 // decorative background; skipped entirely on phones and not re-rendered while typing
 const Background = memo(function Background({ lite }) {
-  if (lite) return null
+  const doodles = lite ? DOODLES.slice(0, 7) : DOODLES
+  const k = lite ? 2 : 1 // phones: fewer paws, spaced further apart
   return (
     <>
-      {Array.from({ length: 10 }, (_, i) => (
+      {Array.from({ length: 10 / k }, (_, i) => (
         <svg key={`p${i}`} className="paw" viewBox="0 0 64 64" aria-hidden="true"
-          style={{ left: `${4 + i * 10}%`, top: `${84 - i * 8 + (i % 2 ? 3 : -3)}%`, animationDelay: `${i * 0.7}s`,
+          style={{ left: `${4 + i * 10 * k}%`, top: `${84 - i * 8 * k + (i % 2 ? 3 : -3)}%`, animationDelay: `${i * 0.7}s`,
             transform: `rotate(${50 + (i % 2 ? 8 : -8)}deg)` }}>
           <ellipse cx="32" cy="42" rx="15" ry="12" /><ellipse cx="13" cy="27" rx="6" ry="8" />
           <ellipse cx="25" cy="15" rx="6" ry="8" /><ellipse cx="39" cy="15" rx="6" ry="8" /><ellipse cx="51" cy="27" rx="6" ry="8" />
         </svg>
       ))}
-      {DOODLES.map(([src, w], i) => (
+      {doodles.map(([src, w], i) => (
         <img key={i} className="doodle" src={src} alt="" aria-hidden="true" draggable="false"
           style={{ left: `${(i * 53 + 7) % 92}%`, width: w,
             animationDuration: `${10 + (i % 6) * 2.5}s`, animationDelay: `-${(i * 1.9) % 16}s`,
@@ -166,10 +161,8 @@ export default function Login() {
 
   function changeMode(next) {
     if (next === mode) return
-    if (!lite) {
-      setSwitching(true)
-      setTimeout(() => setSwitching(false), 600)
-    }
+    setSwitching(true)
+    setTimeout(() => setSwitching(false), 600)
     setMode(next)
     setError('')
     setNotice('')
