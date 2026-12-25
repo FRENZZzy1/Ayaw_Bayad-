@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { supabase } from './supabase'
 import bill from './assets/bill.webp'
 import coin from './assets/coin.webp'
 import dog from './assets/dog.webp'
 import dogHide from './assets/dog-hide.webp'
 import dogLook from './assets/dog-look.webp'
-import mark from './assets/logo-sticker.webp'
+import mark from './assets/logo-mark.webp'
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Rubik+Mono+One&display=swap');
@@ -23,7 +23,7 @@ body { margin:0; background:#14214f; }
 
 /* logo beside the login panel */
 .stage { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; gap:56px; width:100%; max-width:1000px; }
-.hero { flex:1 1 360px; min-width:0; max-width:480px; height:auto; animation:float 6s ease-in-out infinite; will-change:transform; }
+.hero { flex:1 1 360px; min-width:0; max-width:440px; height:auto; animation:float 6s ease-in-out infinite; filter:drop-shadow(5px 0 0 #fdfcf5) drop-shadow(-5px 0 0 #fdfcf5) drop-shadow(0 5px 0 #fdfcf5) drop-shadow(0 -5px 0 #fdfcf5) drop-shadow(0 16px 18px #000a); }
 @media (max-width:860px) { .stage { flex-direction:column; gap:14px; } .hero { flex:0 0 auto; width:min(66vw,270px); } }
 
 /* the login / register panel */
@@ -86,6 +86,16 @@ body { margin:0; background:#14214f; }
   .doodle:nth-of-type(n+7), .paw:nth-of-type(n+5) { display:none; }
 }
 .ab.switching, .ab.switching::before, .ab.switching::after, .ab.switching .doodle, .ab.switching .paw, .ab.switching .hero { animation-play-state:paused !important; }
+.ab.lite { animation:none; box-shadow:none; background:radial-gradient(circle at 30% 20%,#22367a,#14214f 60%); }
+.ab.lite::before, .ab.lite::after { display:none; }
+.ab.lite .hero, .ab.lite .face { animation:none; will-change:auto; }
+.ab.lite .page { box-shadow:6px 6px 0 #0008; transition:none; }
+.ab.lite .page::before { transition:none; }
+.ab.lite { align-content:start; padding-top:24px; }
+.ab.lite .collapse { transition:none; }
+.ab.lite .collapse:not(.open) { display:none; }
+.ab.lite .collapse.open label { animation:slidein .3s both; }
+@keyframes slidein { from { opacity:0; transform:translateY(-10px); } }
 @keyframes desk { 50% { background-position:100% 100%; } }
 @keyframes lamp { to { transform:translate(25%,18%) scale(1.25); } }
 @keyframes grid { to { transform:translate(120px,120px); } }
@@ -106,6 +116,29 @@ const DOODLES = [
   [coin, 68], [bill, 170], [coin, 52], [dog, 110], [bill, 130], [coin, 90], [coin, 48],
 ]
 
+// decorative background; skipped entirely on phones and not re-rendered while typing
+const Background = memo(function Background({ lite }) {
+  if (lite) return null
+  return (
+    <>
+      {Array.from({ length: 10 }, (_, i) => (
+        <svg key={`p${i}`} className="paw" viewBox="0 0 64 64" aria-hidden="true"
+          style={{ left: `${4 + i * 10}%`, top: `${84 - i * 8 + (i % 2 ? 3 : -3)}%`, animationDelay: `${i * 0.7}s`,
+            transform: `rotate(${50 + (i % 2 ? 8 : -8)}deg)` }}>
+          <ellipse cx="32" cy="42" rx="15" ry="12" /><ellipse cx="13" cy="27" rx="6" ry="8" />
+          <ellipse cx="25" cy="15" rx="6" ry="8" /><ellipse cx="39" cy="15" rx="6" ry="8" /><ellipse cx="51" cy="27" rx="6" ry="8" />
+        </svg>
+      ))}
+      {DOODLES.map(([src, w], i) => (
+        <img key={i} className="doodle" src={src} alt="" aria-hidden="true" draggable="false"
+          style={{ left: `${(i * 53 + 7) % 92}%`, width: w,
+            animationDuration: `${10 + (i % 6) * 2.5}s`, animationDelay: `-${(i * 1.9) % 16}s`,
+            '--sway': `${(i % 2 ? 1 : -1) * (30 + (i % 5) * 20)}px`, '--spin': `${(i % 2 ? 1 : -1) * (120 + i * 25)}deg` }} />
+      ))}
+    </>
+  )
+})
+
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -114,6 +147,8 @@ export default function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [mode, setMode] = useState('login') // 'login' | 'register'
+  // phones / touch screens get a light version: no animated background at all
+  const [lite] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width:860px), (pointer:coarse)').matches)
   const [name, setName] = useState('')
   const [notice, setNotice] = useState('')
   const [sent, setSent] = useState('') // email we just sent a confirmation to
@@ -131,8 +166,10 @@ export default function Login() {
 
   function changeMode(next) {
     if (next === mode) return
-    setSwitching(true)
-    setTimeout(() => setSwitching(false), 600)
+    if (!lite) {
+      setSwitching(true)
+      setTimeout(() => setSwitching(false), 600)
+    }
     setMode(next)
     setError('')
     setNotice('')
@@ -175,22 +212,9 @@ export default function Login() {
     : notice || (ready ? (registering ? 'Sige, isulat na kita sa listahan.' : 'Sige na nga, pasok na.') : 'Kumpletuhin mo muna. Bawal tumakas!')
 
   return (
-    <main className={`ab${error ? ' bad' : ''}${switching ? ' switching' : ''}`}>
+    <main className={`ab${error ? ' bad' : ''}${switching ? ' switching' : ''}${lite ? ' lite' : ''}`}>
       <style>{css}</style>
-      {Array.from({ length: 10 }, (_, i) => (
-        <svg key={`p${i}`} className="paw" viewBox="0 0 64 64" aria-hidden="true"
-          style={{ left: `${4 + i * 10}%`, top: `${84 - i * 8 + (i % 2 ? 3 : -3)}%`, animationDelay: `${i * 0.7}s`,
-            transform: `rotate(${50 + (i % 2 ? 8 : -8)}deg)` }}>
-          <ellipse cx="32" cy="42" rx="15" ry="12" /><ellipse cx="13" cy="27" rx="6" ry="8" />
-          <ellipse cx="25" cy="15" rx="6" ry="8" /><ellipse cx="39" cy="15" rx="6" ry="8" /><ellipse cx="51" cy="27" rx="6" ry="8" />
-        </svg>
-      ))}
-      {DOODLES.map(([src, w], i) => (
-        <img key={i} className="doodle" src={src} alt="" aria-hidden="true" draggable="false"
-          style={{ left: `${(i * 53 + 7) % 92}%`, width: w,
-            animationDuration: `${10 + (i % 6) * 2.5}s`, animationDelay: `-${(i * 1.9) % 16}s`,
-            '--sway': `${(i % 2 ? 1 : -1) * (30 + (i % 5) * 20)}px`, '--spin': `${(i % 2 ? 1 : -1) * (120 + i * 25)}deg` }} />
-      ))}
+      <Background lite={lite} />
 
       <div className="stage">
         <img className="hero" src={mark} alt="Ayaw Bayad? Listahan ng barkada" />
