@@ -1,17 +1,29 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { css } from './theme'
 
 export default function Groups({ user, groups, onPick, onEnter }) {
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState([]) // barkadas you asked to join, waiting for approval
   const display = user.user_metadata?.name || user.email.split('@')[0]
 
-  async function run(e, call) {
+  async function loadPending() {
+    const { data } = await supabase.from('group_requests').select('group_id, group_name').eq('user_id', user.id)
+    setPending(data ?? [])
+  }
+
+  // runs again when the barkada list refreshes (e.g. you were just approved)
+  useEffect(() => { loadPending() }, [groups])
+
+  async function run(e, call, after) {
     e.preventDefault()
-    const form = new FormData(e.target)
+    const formEl = e.target
+    const form = new FormData(formEl)
     setBusy(true)
     setError('')
+    setNotice('')
     const { data, error } = await call(form)
     setBusy(false)
     if (error) {
@@ -19,7 +31,14 @@ export default function Groups({ user, groups, onPick, onEnter }) {
         ? 'Walang barkadang may ganyang code.'
         : error.message)
     }
-    onEnter(data)
+    after(data, formEl)
+  }
+
+  function joined(res, formEl) {
+    if (res.status === 'joined') return onEnter(res.group_id)
+    formEl.reset()
+    setNotice(`Naipadala na ang request mo sa "${res.group_name}". Hintayin ang approval ng gumawa.`)
+    loadPending()
   }
 
   return (
@@ -47,18 +66,28 @@ export default function Groups({ user, groups, onPick, onEnter }) {
             </>
           )}
 
+          {pending.length > 0 && (
+            <>
+              <h2>Naghihintay ng approval</h2>
+              <ul className="glist plain">
+                {pending.map(p => <li key={p.group_id}>{p.group_name}</li>)}
+              </ul>
+            </>
+          )}
+
           <h2>Gumawa ng bagong barkada</h2>
-          <form onSubmit={e => run(e, f => supabase.rpc('create_group', { gname: f.get('name') }))}>
+          <form onSubmit={e => run(e, f => supabase.rpc('create_group', { gname: f.get('name') }), id => onEnter(id))}>
             <input name="name" aria-label="Pangalan ng barkada" placeholder="Pangalan ng barkada" maxLength={40} required />
             <button disabled={busy}>Gumawa</button>
           </form>
 
           <h2>Sumali gamit ang code</h2>
-          <form onSubmit={e => run(e, f => supabase.rpc('join_group', { code: f.get('code') }))}>
+          <form onSubmit={e => run(e, f => supabase.rpc('join_group', { code: f.get('code') }), joined)}>
             <input name="code" aria-label="Invite code" placeholder="Invite code (hal. A1B2C-3D4E5)" required />
             <button disabled={busy}>Sumali</button>
           </form>
 
+          {notice && <p className="okmsg" role="status">{notice}</p>}
           {error && <p className="err" role="alert">{error}</p>}
         </div>
       </div>

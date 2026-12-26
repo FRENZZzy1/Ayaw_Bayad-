@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { css } from './theme'
 import Loader from './Loader'
+import Members from './Members'
 import dogSus from './assets/dog-sus.webp'
 import dogLook from './assets/dog-look.webp'
 
 
 const peso = n => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 })
 
-export default function Dashboard({ user, group, onSwitch }) {
+export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const [members, setMembers] = useState([])
   const [debts, setDebts] = useState([])
   const [error, setError] = useState('')
@@ -17,11 +18,18 @@ export default function Dashboard({ user, group, onSwitch }) {
   const [confirming, setConfirming] = useState(null) // debt waiting for "bayad na" confirmation
   const [busy, setBusy] = useState(false)
   const [stamped, setStamped] = useState(false)
+  const [people, setPeople] = useState([]) // everyone whose name you can see (includes ex-members in old utang)
+  const [requests, setRequests] = useState(0) // people waiting for your approval
+  const [showMembers, setShowMembers] = useState(false)
 
   async function load() {
     const m = await supabase.from('group_members').select('members(id, name)').eq('group_id', group.id)
     const d = await supabase.from('debts').select('*').eq('group_id', group.id).order('created_at', { ascending: false })
+    const p = await supabase.from('members').select('id, name')
+    const q = await supabase.from('group_requests').select('user_id', { count: 'exact', head: true }).eq('group_id', group.id)
     setError(m.error?.message || d.error?.message || '')
+    setPeople(p.data ?? [])
+    setRequests(q.count ?? 0)
     setMembers((m.data ?? []).map(r => r.members).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)))
     setDebts(d.data ?? [])
   }
@@ -73,7 +81,7 @@ export default function Dashboard({ user, group, onSwitch }) {
     setTimeout(() => { setConfirming(null); setStamped(false) }, 1300)
   }
 
-  const nameOf = id => members.find(m => m.id === id)?.name ?? '...'
+  const nameOf = id => (people.find(m => m.id === id) ?? members.find(m => m.id === id))?.name ?? '...'
   const mine = debts.filter(d => d.borrower_id === user.id)
   const theirs = debts.filter(d => d.lender_id === user.id)
   const toConfirm = mine.filter(d => d.status === 'pending')
@@ -101,13 +109,17 @@ export default function Dashboard({ user, group, onSwitch }) {
       <style>{css}</style>
       <div className="pad">
         <header>
-          <h1>Ayaw Bayad?</h1>
+          <h1>Ayaw Bayad</h1>
           <button onClick={() => supabase.auth.signOut()}>Log out</button>
         </header>
         <p>Listahan ni {nameOf(user.id)}</p>
         <div className="gbar">
           <b>{group.name}</b>
           <button onClick={() => navigator.clipboard?.writeText(group.invite_code)}>Code: {group.invite_code} (kopyahin)</button>
+          <button onClick={() => setShowMembers(true)}>
+            Mga miyembro ({members.length})
+            {requests > 0 && <span className="badge" aria-label={`${requests} ang gustong sumali`}>{requests}</span>}
+          </button>
           <button onClick={onSwitch}>Palitan ang barkada</button>
         </div>
 
@@ -184,6 +196,8 @@ export default function Dashboard({ user, group, onSwitch }) {
         </section>
         </div>
       </div>
+
+      {showMembers && <Members user={user} group={group} onClose={() => setShowMembers(false)} onChanged={load} onLeft={onLeft} />}
 
       {confirming && (
         <div className="confirm-overlay" onClick={closeConfirm} onKeyDown={e => e.key === 'Escape' && closeConfirm()}>
