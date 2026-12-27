@@ -5,8 +5,12 @@ import Loader from './Loader'
 import Members from './Members'
 import dogSus from './assets/dog-sus.webp'
 import dogLook from './assets/dog-look.webp'
+import coin from './assets/coin.webp'
 
 
+const money = n => Math.round(Number(n) * 100) / 100
+const paidOf = d => money((d.payments ?? []).reduce((sum, p) => sum + Number(p.amount), 0))
+const leftOf = d => money(Number(d.amount) - paidOf(d))
 const peso = n => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 })
 
 export default function Dashboard({ user, group, onSwitch, onLeft }) {
@@ -21,10 +25,16 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const [people, setPeople] = useState([]) // everyone whose name you can see (includes ex-members in old utang)
   const [requests, setRequests] = useState(0) // people waiting for your approval
   const [showMembers, setShowMembers] = useState(false)
+  const [paying, setPaying] = useState(null) // debt receiving a partial payment ("hulog")
+  const [amt, setAmt] = useState('')
+  const [pnote, setPnote] = useState('')
+  const [payErr, setPayErr] = useState('')
+  const [payStamp, setPayStamp] = useState('')
+  const [undo, setUndo] = useState(null) // payment waiting for a second tap
 
   async function load() {
     const m = await supabase.from('group_members').select('members(id, name)').eq('group_id', group.id)
-    const d = await supabase.from('debts').select('*').eq('group_id', group.id).order('created_at', { ascending: false })
+    const d = await supabase.from('debts').select('*, payments(id, amount, note, created_at)').eq('group_id', group.id).order('created_at', { ascending: false })
     const p = await supabase.from('members').select('id, name')
     const q = await supabase.from('group_requests').select('user_id', { count: 'exact', head: true }).eq('group_id', group.id)
     setError(m.error?.message || d.error?.message || '')
@@ -70,7 +80,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
 
   async function confirmPaid() {
     setBusy(true)
-    const { error } = await supabase.from('debts').update({ status: 'paid' }).eq('id', confirming.id)
+    const { error } = await supabase.rpc('record_payment', { did: confirming.id, amt: leftOf(confirming) })
     setBusy(false)
     if (error) {
       setError(error.message)
@@ -79,6 +89,40 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
     setStamped(true)
     load()
     setTimeout(() => { setConfirming(null); setStamped(false) }, 1300)
+  }
+
+  function openPay(debt) {
+    setPaying(debt)
+    setAmt('')
+    setPnote('')
+    setPayErr('')
+  }
+
+  function closePay() {
+    if (!busy && !payStamp) setPaying(null)
+  }
+
+  async function submitPay(e) {
+    e.preventDefault()
+    const value = money(amt)
+    const left = leftOf(paying)
+    if (!(value > 0)) return setPayErr('Maglagay ng halagang higit sa zero.')
+    if (value > left) return setPayErr(`Sobra ito. ${peso(left)} na lang ang natitira.`)
+    setBusy(true)
+    setPayErr('')
+    const { data, error } = await supabase.rpc('record_payment', { did: paying.id, amt: value, pnote: pnote.trim() || null })
+    setBusy(false)
+    if (error) return setPayErr(error.message)
+    setPayStamp(data.status === 'paid' ? 'BAYAD' : `+${peso(value)}`)
+    load()
+    setTimeout(() => { setPaying(null); setPayStamp('') }, 1500)
+  }
+
+  async function undoPayment(id) {
+    setUndo(null)
+    const { error } = await supabase.rpc('undo_payment', { pid: id })
+    if (error) return setError(error.message)
+    load()
   }
 
   const nameOf = id => (people.find(m => m.id === id) ?? members.find(m => m.id === id))?.name ?? '...'
@@ -90,7 +134,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const history = debts.filter(d => ['paid', 'rejected'].includes(d.status))
   const total = list => peso(list
     .filter(d => d.status === 'confirmed')
-    .reduce((sum, d) => sum + Number(d.amount), 0))
+    .reduce((sum, d) => sum + leftOf(d), 0))
 
   const labels = {
     pending: '⏳ Hinihintay ang confirm',
@@ -171,6 +215,10 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
         <ul>
           {list.map(d => {
             const iLent = d.lender_id === user.id
+            const active = d.status === 'confirmed'
+            const paid = paidOf(d)
+            const pct = Math.min(100, (paid / Number(d.amount)) * 100)
+            const payments = [...(d.payments ?? [])].sort((x, y) => new Date(x.created_at) - new Date(y.created_at))
             return (
               <li key={d.id}>
                 <div>
@@ -178,13 +226,42 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
                   {tab === 'history' && (iLent ? ' (umutang sa’yo)' : ' (inutangan mo)')}
                   <small>{d.note || 'Walang note'}, {new Date(d.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</small>
                   {d.status === 'pending' && <small>Hinihintay ang confirm niya</small>}
+                  {active && paid > 0 && (
+                    <>
+                      <div className="prog" role="progressbar" aria-label="Nabayaran na" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+                        <i style={{ width: `${pct}%` }} />
+                      </div>
+                      <small>Nabayaran na: {peso(paid)}</small>
+                    </>
+                  )}
+                  {payments.length > 0 && (
+                    <details className="pay-hist">
+                      <summary>Mga bayad ({payments.length})</summary>
+                      <ul>
+                        {payments.map(p => (
+                          <li key={p.id}>
+                            <span>{new Date(p.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</span>
+                            <b>{peso(p.amount)}</b>
+                            {p.note && <span className="pn">{p.note}</span>}
+                            {iLent && active && (
+                              <button onClick={() => (undo === p.id ? undoPayment(p.id) : setUndo(p.id))}>
+                                {undo === p.id ? 'Sure?' : 'I-undo'}
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
                 <div className="right">
-                  {peso(d.amount)}
+                  {peso(active ? leftOf(d) : d.amount)}
+                  {active && paid > 0 && <small>mula sa {peso(d.amount)}</small>}
                   {d.status === 'paid' && <span className="stamp">BAYAD</span>}
                   {d.status === 'rejected' && <small>Tinanggihan</small>}
-                  {iLent && d.status === 'confirmed' && (
+                  {iLent && active && (
                     <div>
+                      <button onClick={() => openPay(d)}>Hulog</button>
                       <button onClick={() => setConfirming(d)}>Bayad na</button>
                     </div>
                   )}
@@ -206,7 +283,9 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
             <div className={`confirm-card${stamped ? ' done' : ''}`}>
               <h2 id="confirm-title">Sigurado ka?</h2>
               <p>
-                Bayad na ba talaga si <b>{nameOf(confirming.borrower_id)}</b> ng <b>{peso(confirming.amount)}</b>
+                Bayad na ba talaga si <b>{nameOf(confirming.borrower_id)}</b> ng{' '}
+                <b>{peso(leftOf(confirming))}</b>
+                {paidOf(confirming) > 0 ? <> na natitira (mula sa {peso(confirming.amount)})</> : null}
                 {confirming.note ? <> para sa {confirming.note}</> : null}?
               </p>
               <p><small>Hindi mo na ito mababawi kapag na-mark mo nang bayad.</small></p>
@@ -220,6 +299,38 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
             </div>
           </div>
           {stamped && <span className="sr-only" role="status">Na-mark na bilang bayad.</span>}
+        </div>
+      )}
+
+      {paying && (
+        <div className="confirm-overlay" onClick={closePay} onKeyDown={e => e.key === 'Escape' && closePay()}>
+          <div className="confirm-wrap" role="dialog" aria-modal="true" aria-labelledby="pay-title" onClick={e => e.stopPropagation()}>
+            <img className="confirm-dog" src={dogLook} alt="" aria-hidden="true" />
+            <img className={`pay-coin${payStamp ? ' drop' : ''}`} src={coin} alt="" aria-hidden="true" />
+            <form className={`confirm-card pay-form${payStamp ? ' done' : ''}`} onSubmit={submitPay}>
+              <h2 id="pay-title">Magkano ang natanggap mo?</h2>
+              <p>
+                Si <b>{nameOf(paying.borrower_id)}</b> ay may natitirang <b>{peso(leftOf(paying))}</b>
+                {paidOf(paying) > 0 ? <> (mula sa {peso(paying.amount)})</> : null}.
+              </p>
+              <input type="number" inputMode="decimal" min="0.01" step="0.01" max={leftOf(paying)} placeholder="₱ halaga" aria-label="Halagang natanggap"
+                value={amt} onChange={e => setAmt(e.target.value)} autoFocus required />
+              <input placeholder="Note (opsyonal)" aria-label="Note" maxLength={100} value={pnote} onChange={e => setPnote(e.target.value)} />
+              <div className="pay-quick">
+                <button type="button" onClick={() => setAmt(String(money(leftOf(paying) / 2)))}>Kalahati</button>
+                <button type="button" onClick={() => setAmt(String(leftOf(paying)))}>Buo</button>
+              </div>
+              {payErr && <p className="err" role="alert">{payErr}</p>}
+              <div className="confirm-actions">
+                <button type="button" onClick={closePay} disabled={busy || Boolean(payStamp)}>Hindi pa</button>
+                <button className="yes" disabled={busy || Boolean(payStamp)}>{busy ? 'Sandali...' : 'Ilista ang bayad'}</button>
+              </div>
+              {payStamp && (
+                <span className="confirm-stamp" aria-hidden="true" style={payStamp === 'BAYAD' ? undefined : { fontSize: '1.7rem' }}>{payStamp}</span>
+              )}
+            </form>
+          </div>
+          {payStamp && <span className="sr-only" role="status">Nailista na ang bayad.</span>}
         </div>
       )}
     </main>

@@ -139,4 +139,22 @@ body { margin:0; background:#14214f; }
 @keyframes ml-in { from { opacity:0; transform:translateX(-14px); } }
 @keyframes ml-shine { to { transform:translateX(100%); } }
 @keyframes ml-dot { 50% { transform:translateY(-5px); } }
+/* partial payments */
+.prog { height:8px; margin:6px 0 2px; overflow:hidden; border-radius:4px; background:#173a8c26; }
+.prog i { display:block; height:100%; border-radius:4px; background:#173a8c; animation:prog-fill .9s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes prog-fill { from { width:0 !important; } }
+.pay-hist { margin-top:4px; font-size:.95rem; }
+.pay-hist summary { cursor:pointer; font-weight:700; }
+.pay-hist ul { list-style:none; margin:4px 0 0; padding:0; }
+.db .pay-hist li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:3px 0; border:0; font-size:.9rem; }
+.pay-hist .pn { overflow-wrap:anywhere; opacity:.85; }
+.db .pay-hist button { margin:0 0 0 auto; min-height:26px; padding:0 10px; font-size:.8rem; }
+.db .confirm-card.pay-form { display:block; margin:0; }
+.pay-form input { display:block; width:100%; margin-top:8px; }
+.pay-quick { display:flex; gap:8px; margin:10px 0 0; }
+.pay-quick button { flex:1; margin:0; min-height:34px; padding:2px 8px; }
+.pay-coin { position:absolute; z-index:3; right:12px; bottom:calc(100% + 8px); width:64px; height:auto; filter:drop-shadow(0 4px 4px #0006); animation:coin-flip 1.8s linear infinite; }
+.pay-coin.drop { animation:coin-drop .6s cubic-bezier(.5,0,.9,.5) both; }
+@keyframes coin-flip { from { transform:rotateY(0) translateY(0); } 50% { transform:rotateY(180deg) translateY(-8px); } to { transform:rotateY(360deg) translateY(0); } }
+@keyframes coin-drop { to { transform:translateY(130px) scale(.5); opacity:0; } }
 `
