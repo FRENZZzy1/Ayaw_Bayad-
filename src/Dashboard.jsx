@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { css } from './theme'
 import Loader from './Loader'
 import Members from './Members'
+import LogoutConfirm from './LogoutConfirm'
 import dogSus from './assets/dog-sus.webp'
 import dogLook from './assets/dog-look.webp'
 import coin from './assets/coin.webp'
@@ -25,6 +26,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const [people, setPeople] = useState([]) // everyone whose name you can see (includes ex-members in old utang)
   const [requests, setRequests] = useState(0) // people waiting for your approval
   const [showMembers, setShowMembers] = useState(false)
+  const [askLogout, setAskLogout] = useState(false)
   const [paying, setPaying] = useState(null) // debt receiving a partial payment ("hulog")
   const [amt, setAmt] = useState('')
   const [pnote, setPnote] = useState('')
@@ -154,7 +156,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
       <div className="pad">
         <header>
           <h1>Ayaw Bayad</h1>
-          <button onClick={() => supabase.auth.signOut()}>Log out</button>
+          <button onClick={() => setAskLogout(true)}>Log out</button>
         </header>
         <p>Listahan ni {nameOf(user.id)}</p>
         <div className="gbar">
@@ -273,6 +275,8 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
         </section>
         </div>
       </div>
+
+      {askLogout && <LogoutConfirm onClose={() => setAskLogout(false)} />}
 
       {showMembers && <Members user={user} group={group} onClose={() => setShowMembers(false)} onChanged={load} onLeft={onLeft} />}
 
