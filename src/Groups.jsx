@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { css } from './theme'
 import LogoutConfirm from './LogoutConfirm'
+import Account from './Account'
 
 export default function Groups({ user, groups, onPick, onEnter }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [askLogout, setAskLogout] = useState(false)
+  const [showAccount, setShowAccount] = useState(false)
   const [pending, setPending] = useState([]) // barkadas you asked to join, waiting for approval
   const display = user.user_metadata?.name || user.email.split('@')[0]
 
@@ -50,7 +52,10 @@ export default function Groups({ user, groups, onPick, onEnter }) {
         <div className="narrow">
           <header>
             <h1>Ayaw Bayad</h1>
+            <div className="hbtns">
+            <button onClick={() => setShowAccount(true)}>Account</button>
             <button onClick={() => setAskLogout(true)}>Log out</button>
+          </div>
           </header>
           <p>Hi, {display}! Saang barkada ka?</p>
 
@@ -93,6 +98,7 @@ export default function Groups({ user, groups, onPick, onEnter }) {
           {error && <p className="err" role="alert">{error}</p>}
         </div>
       </div>
+      {showAccount && <Account user={user} currentName={display} onClose={() => setShowAccount(false)} />}
       {askLogout && <LogoutConfirm onClose={() => setAskLogout(false)} />}
     </main>
   )

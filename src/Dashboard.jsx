@@ -4,6 +4,7 @@ import { css } from './theme'
 import Loader from './Loader'
 import Members from './Members'
 import LogoutConfirm from './LogoutConfirm'
+import Account from './Account'
 import dogSus from './assets/dog-sus.webp'
 import dogLook from './assets/dog-look.webp'
 import coin from './assets/coin.webp'
@@ -27,6 +28,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const [requests, setRequests] = useState(0) // people waiting for your approval
   const [showMembers, setShowMembers] = useState(false)
   const [askLogout, setAskLogout] = useState(false)
+  const [showAccount, setShowAccount] = useState(false)
   const [paying, setPaying] = useState(null) // debt receiving a partial payment ("hulog")
   const [amt, setAmt] = useState('')
   const [pnote, setPnote] = useState('')
@@ -156,7 +158,10 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
       <div className="pad">
         <header>
           <h1>Ayaw Bayad</h1>
-          <button onClick={() => setAskLogout(true)}>Log out</button>
+          <div className="hbtns">
+            <button onClick={() => setShowAccount(true)}>Account</button>
+            <button onClick={() => setAskLogout(true)}>Log out</button>
+          </div>
         </header>
         <p>Listahan ni {nameOf(user.id)}</p>
         <div className="gbar">
@@ -276,6 +281,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
         </div>
       </div>
 
+      {showAccount && <Account user={user} currentName={nameOf(user.id)} onClose={() => setShowAccount(false)} onChanged={load} />}
       {askLogout && <LogoutConfirm onClose={() => setAskLogout(false)} />}
 
       {showMembers && <Members user={user} group={group} onClose={() => setShowMembers(false)} onChanged={load} onLeft={onLeft} />}

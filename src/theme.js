@@ -157,4 +157,12 @@ body { margin:0; background:#14214f; }
 .pay-coin.drop { animation:coin-drop .6s cubic-bezier(.5,0,.9,.5) both; }
 @keyframes coin-flip { from { transform:rotateY(0) translateY(0); } 50% { transform:rotateY(180deg) translateY(-8px); } to { transform:rotateY(360deg) translateY(0); } }
 @keyframes coin-drop { to { transform:translateY(130px) scale(.5); opacity:0; } }
+/* account popup */
+.hbtns { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.hbtns button { margin:0; }
+.db .acct form { display:block; margin:0; }
+.acct label { display:block; margin-top:10px; font-weight:700; }
+.db .acct label input:not([type=checkbox]) { display:block; width:100%; margin-top:2px; }
+.acct .switch.show { margin-top:12px; }
+.db .acct button.save { margin-top:12px; }
 `
