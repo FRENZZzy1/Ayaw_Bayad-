@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { css } from './theme'
 import Loader from './Loader'
 import Members from './Members'
 import LogoutConfirm from './LogoutConfirm'
 import Account from './Account'
+import Desk from './Desk'
+import ReportPayment from './ReportPayment'
+import RejectClaim from './RejectClaim'
+import { METHODS } from './methods'
 import dogSus from './assets/dog-sus.webp'
 import dogLook from './assets/dog-look.webp'
 import coin from './assets/coin.webp'
@@ -14,6 +18,42 @@ const money = n => Math.round(Number(n) * 100) / 100
 const paidOf = d => money((d.payments ?? []).reduce((sum, p) => sum + Number(p.amount), 0))
 const leftOf = d => money(Number(d.amount) - paidOf(d))
 const peso = n => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 })
+
+const fmtDay = s => new Date(`${s}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
+
+const TONES = [['#173a8c', '#fff'], ['#c92a3e', '#fff'], ['#ffe866', '#2b2400'], ['#2b8a6a', '#fff']]
+const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+const toneOf = n => {
+  let h = 0
+  for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return TONES[h % TONES.length]
+}
+
+// numbers roll up to their value instead of just appearing
+function CountUp({ value }) {
+  const [shown, setShown] = useState(0)
+  const from = useRef(0)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      from.current = value
+      setShown(value)
+      return
+    }
+    const start = performance.now()
+    const a = from.current
+    let raf
+    const tick = now => {
+      const t = Math.min(1, (now - start) / 700)
+      const v = a + (value - a) * (1 - Math.pow(1 - t, 3))
+      from.current = v
+      setShown(v)
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{peso(shown)}</>
+}
 
 export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const [members, setMembers] = useState([])
@@ -35,10 +75,12 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const [payErr, setPayErr] = useState('')
   const [payStamp, setPayStamp] = useState('')
   const [undo, setUndo] = useState(null) // payment waiting for a second tap
+  const [reporting, setReporting] = useState(null) // debt the borrower is reporting a payment for
+  const [rejecting, setRejecting] = useState(null) // claim the lender is declining
 
   async function load() {
     const m = await supabase.from('group_members').select('members(id, name)').eq('group_id', group.id)
-    const d = await supabase.from('debts').select('*, payments(id, amount, note, created_at)').eq('group_id', group.id).order('created_at', { ascending: false })
+    const d = await supabase.from('debts').select('*, payments(id, amount, note, created_at, method, reference, paid_on), payment_claims(id, amount, method, reference, paid_on, note, status, reject_reason, created_at)').eq('group_id', group.id).order('created_at', { ascending: false })
     const p = await supabase.from('members').select('id, name')
     const q = await supabase.from('group_requests').select('user_id', { count: 'exact', head: true }).eq('group_id', group.id)
     setError(m.error?.message || d.error?.message || '')
@@ -122,6 +164,20 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
     setTimeout(() => { setPaying(null); setPayStamp('') }, 1500)
   }
 
+  async function answerClaim(id) {
+    const { error } = await supabase.rpc('answer_claim', { cid: id, accept: true })
+    if (error) return setError(/more than/i.test(error.message)
+      ? 'Sobra na ang report na ito sa natitirang utang. Baka naitala mo na ang bayad. Puwede mo itong tanggihan.'
+      : error.message)
+    load()
+  }
+
+  async function cancelClaim(id) {
+    const { error } = await supabase.rpc('cancel_claim', { cid: id })
+    if (error) return setError(error.message)
+    load()
+  }
+
   async function undoPayment(id) {
     setUndo(null)
     const { error } = await supabase.rpc('undo_payment', { pid: id })
@@ -133,10 +189,11 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   const mine = debts.filter(d => d.borrower_id === user.id)
   const theirs = debts.filter(d => d.lender_id === user.id)
   const toConfirm = mine.filter(d => d.status === 'pending')
+  const claimsToAnswer = theirs.flatMap(d => (d.payment_claims ?? []).filter(c => c.status === 'pending').map(c => ({ ...c, debt: d })))
   const iOwe = mine.filter(d => d.status === 'confirmed')
   const owedToMe = theirs.filter(d => ['pending', 'confirmed'].includes(d.status))
   const history = debts.filter(d => ['paid', 'rejected'].includes(d.status))
-  const total = list => peso(list
+  const sumLeft = list => money(list
     .filter(d => d.status === 'confirmed')
     .reduce((sum, d) => sum + leftOf(d), 0))
 
@@ -155,6 +212,7 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
   return (
     <main className="db">
       <style>{css}</style>
+      <Desk />
       <div className="pad">
         <header>
           <h1>Ayaw Bayad</h1>
@@ -163,7 +221,13 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
             <button onClick={() => setAskLogout(true)}>Log out</button>
           </div>
         </header>
-        <p>Listahan ni {nameOf(user.id)}</p>
+        <div className="hello">
+          <img className="me" src={dogLook} alt="" aria-hidden="true" />
+          <div>
+            <p className="hi">Kumusta, <b>{nameOf(user.id)}</b>!</p>
+            <small>Listahan ng {group.name}</small>
+          </div>
+        </div>
         <div className="gbar">
           <b>{group.name}</b>
           <button onClick={() => navigator.clipboard?.writeText(group.invite_code)}>Code: {group.invite_code} (kopyahin)</button>
@@ -174,8 +238,34 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
           <button onClick={onSwitch}>Palitan ang barkada</button>
         </div>
 
+        <div className="stats">
+          <div className="stat get">
+            <img className="stat-coin" src={coin} alt="" aria-hidden="true" />
+            <span className="lbl">Sisingilin mo</span>
+            <b><CountUp value={sumLeft(theirs)} /></b>
+            <small>{owedToMe.length} ang may utang sa’yo</small>
+          </div>
+          <div className="stat owe">
+            <span className="lbl">Utang mo</span>
+            <b><CountUp value={sumLeft(mine)} /></b>
+            <small>{iOwe.length} ang inutangan mo</small>
+          </div>
+        </div>
+
         <div className="cols">
         <section>
+        {claimsToAnswer.map(c => (
+          <div className="note" key={c.id}>
+            Sabi ni <b>{nameOf(c.debt.borrower_id)}</b>, nagbayad siya ng <b>{peso(c.amount)}</b> via <b>{METHODS[c.method]}</b>
+            {c.reference ? <> (Ref: <b>{c.reference}</b>)</> : null} noong {fmtDay(c.paid_on)}
+            {c.note ? <> — “{c.note}”</> : null}. Natanggap mo na ba?
+            <div>
+              <button onClick={() => answerClaim(c.id)}>Oo, natanggap ko</button>
+              <button onClick={() => setRejecting(c)}>Hindi pa</button>
+            </div>
+          </div>
+        ))}
+
         {toConfirm.map(d => (
           <div className="note" key={d.id}>
             Sabi ni <b>{nameOf(d.lender_id)}</b>, inabutan ka niya ng <b>{peso(d.amount)}</b>
@@ -193,12 +283,6 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
           ))}
         </nav>
 
-        {tab !== 'history' && (
-          <p className="sum">
-            {tab === 'collect' ? 'Kabuuang sisingilin mo' : 'Kabuuang utang mo'}
-            <b>{total(tab === 'collect' ? theirs : mine)}</b>
-          </p>
-        )}
 
         {tab === 'collect' && (
           <form className="addform" onSubmit={addDebt}>
@@ -217,19 +301,29 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
         </section>
         <section>
         {error && <p className="err" role="alert">{error}</p>}
-        {list.length === 0 && <p>Malinis ang pahinang ito.</p>}
+        {list.length === 0 && (
+          <div className="empty">
+            <img src={dogLook} alt="" aria-hidden="true" />
+            <p>{{ collect: 'Wala kang sinisingil ngayon.', pay: 'Wala kang utang. Ang galing mo!', history: 'Wala pang history.' }[tab]}</p>
+          </div>
+        )}
 
         <ul>
           {list.map(d => {
             const iLent = d.lender_id === user.id
             const active = d.status === 'confirmed'
+            const other = nameOf(iLent ? d.borrower_id : d.lender_id)
+            const [avBg, avFg] = toneOf(other)
             const paid = paidOf(d)
             const pct = Math.min(100, (paid / Number(d.amount)) * 100)
+            const latest = [...(d.payment_claims ?? [])].sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0]
             const payments = [...(d.payments ?? [])].sort((x, y) => new Date(x.created_at) - new Date(y.created_at))
             return (
               <li key={d.id}>
-                <div>
-                  <b>{nameOf(iLent ? d.borrower_id : d.lender_id)}</b>
+                <div className="rowL">
+                <span className="av" aria-hidden="true" style={{ background: avBg, color: avFg }}>{initials(other)}</span>
+                <div className="rowT">
+                  <b>{other}</b>
                   {tab === 'history' && (iLent ? ' (umutang sa’yo)' : ' (inutangan mo)')}
                   <small>{d.note || 'Walang note'}, {new Date(d.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</small>
                   {d.status === 'pending' && <small>Hinihintay ang confirm niya</small>}
@@ -241,15 +335,28 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
                       <small>Nabayaran na: {peso(paid)}</small>
                     </>
                   )}
+                  {latest?.status === 'pending' && (
+                    <small className="claim wait">
+                      {iLent ? 'May report ng bayad' : `Naghihintay ng confirm ni ${other}`}: {peso(latest.amount)} via {METHODS[latest.method]}
+                      {!iLent && <button onClick={() => cancelClaim(latest.id)}>Bawiin</button>}
+                    </small>
+                  )}
+                  {!iLent && active && latest?.status === 'rejected' && (
+                    <small className="claim no">
+                      Hindi pa na-confirm ni {other} ang huling report mo{latest.reject_reason ? `: “${latest.reject_reason}”` : ''}.
+                    </small>
+                  )}
                   {payments.length > 0 && (
                     <details className="pay-hist">
                       <summary>Mga bayad ({payments.length})</summary>
                       <ul>
                         {payments.map(p => (
                           <li key={p.id}>
-                            <span>{new Date(p.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</span>
+                            <span>{p.paid_on ? fmtDay(p.paid_on) : new Date(p.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</span>
                             <b>{peso(p.amount)}</b>
-                            {p.note && <span className="pn">{p.note}</span>}
+                            {(p.method || p.reference || p.note) && (
+                              <span className="pn">{[p.method && METHODS[p.method], p.reference && `Ref: ${p.reference}`, p.note].filter(Boolean).join(' • ')}</span>
+                            )}
                             {iLent && active && (
                               <button onClick={() => (undo === p.id ? undoPayment(p.id) : setUndo(p.id))}>
                                 {undo === p.id ? 'Sure?' : 'I-undo'}
@@ -261,11 +368,17 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
                     </details>
                   )}
                 </div>
+                </div>
                 <div className="right">
                   {peso(active ? leftOf(d) : d.amount)}
                   {active && paid > 0 && <small>mula sa {peso(d.amount)}</small>}
                   {d.status === 'paid' && <span className="stamp">BAYAD</span>}
                   {d.status === 'rejected' && <small>Tinanggihan</small>}
+                  {!iLent && active && latest?.status !== 'pending' && (
+                    <div>
+                      <button onClick={() => setReporting(d)}>Nabayaran ko na</button>
+                    </div>
+                  )}
                   {iLent && active && (
                     <div>
                       <button onClick={() => openPay(d)}>Hulog</button>
@@ -280,6 +393,15 @@ export default function Dashboard({ user, group, onSwitch, onLeft }) {
         </section>
         </div>
       </div>
+
+      {reporting && (
+        <ReportPayment debt={reporting} left={leftOf(reporting)} lenderName={nameOf(reporting.lender_id)}
+          onClose={() => setReporting(null)} onDone={load} />
+      )}
+      {rejecting && (
+        <RejectClaim claim={rejecting} borrowerName={nameOf(rejecting.debt.borrower_id)}
+          onClose={() => setRejecting(null)} onDone={load} />
+      )}
 
       {showAccount && <Account user={user} currentName={nameOf(user.id)} onClose={() => setShowAccount(false)} onChanged={load} />}
       {askLogout && <LogoutConfirm onClose={() => setAskLogout(false)} />}
